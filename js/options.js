@@ -29,7 +29,7 @@ function rows(c) {
   return (c.classes || []).map(k => ({ k, lvl: Number(k.level) || 0, cls: L.get(k.clsId), sub: L.get(k.subId) })).filter(r => r.cls || r.sub);
 }
 // Level of the class an option belongs to (its owner may be the class or one of its subclasses)
-function ownerLevel(c, opt) {
+export function ownerLevel(c, opt) {
   let lvl = -1;
   for (const r of rows(c)) if ((opt.owners || []).some(o => o === r.cls?.id || o === r.sub?.id)) lvl = Math.max(lvl, r.lvl);
   return lvl;

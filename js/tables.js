@@ -73,8 +73,17 @@ export function fillAll(c, text) {
   if (!text || !text.includes('{')) return text || '';
   const m = tokenMap(c);
   // "+{cha}" (plus sign right before it) and {spell attack} come out signed, "+3"; "1d4 + {prof}" stays "1d4 + 2"
-  return text.replace(/(\+?)\{([^{}]{1,40})\}/g, (all, plus, n) => {
+  return text.replace(/(\+?)\{([^{}]{1,60})\}/g, (all, plus, n) => {
     const k = n.trim().toLowerCase();
+    // a little sum: {8 + prof + con} or {Barbarian level / 2} (rounded down)
+    if (!m.has(k) && /[-+*/×]/.test(k)) {
+      const parts = n.split(/([-+*/×()])/).map(x => x.trim()).filter(Boolean);
+      if (parts.every(x => /^[-+*/×()]$/.test(x) || /^\d+(\.\d+)?$/.test(x) || m.has(x.toLowerCase()))) {
+        const v = evalFormula(c, parts.map(x => (/^[-+*/×()]$/.test(x) || /^\d+(\.\d+)?$/.test(x) ? x : `{${x}}`)).join(' '));
+        if (v != null) return plus ? R.sign(v) : String(v);
+      }
+      return all;
+    }
     if (!m.has(k)) return all;
     const v = m.get(k);
     const num = /^-?\d+$/.test(v);

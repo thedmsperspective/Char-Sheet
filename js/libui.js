@@ -205,7 +205,7 @@ const FIELDS = {
     ['features', 'Features', 'leveled'], ['desc', 'Description', 'area'], ['note', 'Table Rules note', 'area']],
   option: [['name', 'Name'], ['group', 'Group', 'groupText', 'Eldritch Invocations'], ['src', 'Book and page'], ['owners', 'Which classes and subclasses can choose it', 'ownerMulti'],
     ['level', 'Class level needed (0 for none)', 'num'], ['reqOption', 'Requires another option first', 'optionSel'], ['spells', "Comes with its own spells (shows on spells, under Class option lists)", 'bool'], ['prereq', 'Other prerequisite (shown, not checked)', 'text', 'The eldritch blast cantrip'],
-    ['desc', 'Full text', 'area'], ['infusion', 'Infusion: an Artificer puts it into an item', 'bool'], ['infAttune', 'The infused item requires attunement', 'bool'],
+    ['desc', 'Full text', 'area'], ['features', 'More it adds at higher class levels (each shows once the character reaches its level)', 'leveled'], ['infusion', 'Infusion: an Artificer puts it into an item', 'bool'], ['infAttune', 'The infused item requires attunement', 'bool'],
     ['item', 'Magic item it makes (Replicate Magic Item)', 'miItem'], ['remind', 'Reminder', 'remindOne'], ['tables', 'Tables: random rolls (d6, d100…), by level, or plain', 'xtables'], ['note', 'Table Rules note', 'area']],
   spell: [['name', 'Name'], ['level', 'Level (0 = cantrip)', 'num'], ['school', 'School'], ['src', 'Book and page'], ['time', 'Casting time'], ['range', 'Range'],
     ['components', 'Components', 'text', 'V, S, M'], ['material', 'Material'], ['duration', 'Duration'], ['conc', 'Concentration', 'bool'], ['ritual', 'Ritual', 'bool'],

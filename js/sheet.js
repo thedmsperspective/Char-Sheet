@@ -618,6 +618,7 @@ function optionsPanel(c) {
       <div class="lh"><span class="lbl">${esc(g.group)}</span><span class="count ${g.chosen.length > g.count ? 'over' : ''}">${g.chosen.length} of ${g.count}</span></div>
       ${g.chosen.map(o => `<details class="feat"><summary><span>${esc(o.name)}</span><button class="x" type="button" data-act="optdel" data-id="${esc(o.id)}" aria-label="Remove ${esc(o.name)}">×</button></summary>
         ${o.prereq ? `<p class="hint">Prerequisite: ${esc(o.prereq)}</p>` : ''}<div class="ftext">${fmt(T.fillTokens(c, o.desc))}</div>
+        ${(o.features || []).filter(f => (f.name || f.text) && O.ownerLevel(c, o) >= (Number(f.lvl) || 0)).sort((a, b) => (Number(a.lvl) || 0) - (Number(b.lvl) || 0)).map(f => `<div class="optfeat"><b>${esc(f.name || '')}</b>${f.lvl ? ` <span class="hint">level ${esc(f.lvl)}</span>` : ''}<div class="ftext">${fmt(T.fillTokens(c, f.text || ''))}</div></div>`).join('')}
         ${o.note ? `<aside class="rulenote"><b>Table Rules</b>${fmt(o.note)}</aside>` : ''}</details>`).join('')}
       ${g.chosen.length < g.count ? `<button class="linkbtn" type="button" data-act="optpick" data-group="${esc(g.group)}">Choose ${g.count - g.chosen.length === 1 ? 'one' : g.count - g.chosen.length} from the Library</button>` : ''}
     </div>`).join(''), 'optpanel');
