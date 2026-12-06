@@ -33,7 +33,7 @@ export function newCharacter(name = '') {
     inv: { armor: [], weapons: [], treasure: [], gear: [] },
     coins: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 }, powerful: false,
     defenses: [], options: [], journal: '', inkPages: [], creatures: [], compHp: {}, wildFav: [], infused: [], infAttuned: {},
-    notes: '', goalsPlayer: '', goalsChar: '', // notes is shown as Backstory
+    notes: '', secrets: '', goalsPlayer: '', goalsChar: '', // notes is shown as Backstory
     theme: {
       preset: 'night', accent: '', head: 'alegreya', body: 'sans', frame: 'clean',
       bg: { img: '', fit: 'cover', blur: 0, dim: 35 }, panel: 88,
