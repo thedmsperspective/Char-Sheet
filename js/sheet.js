@@ -416,7 +416,7 @@ function consumablesBox(c) {
       <input class="f" data-k="consumables.${i}.name" value="${esc(r.name)}" placeholder="Torches" aria-label="Consumable" autocomplete="off">
       <input class="f n" data-k="consumables.${i}.n" data-type="num" inputmode="numeric" value="${esc(r.n)}" placeholder="1" aria-label="How many">
       ${wait ? '<span class="hint">Card on its way</span>' : `<button class="btn small" type="button" data-act="cuse" data-i="${i}" ${n > 0 ? '' : 'disabled'}>Use</button>`}
-      ${!r.magic && n > 0 && giveTargets(c).length ? `<select class="f movesel givesel" data-cgive="${i}" aria-label="Give ${esc(r.name || 'this')} to"><option value="">Give…</option>${giveTargets(c).map(p => `<option value="${esc(p.id)}">To ${esc(p.name)}</option>`).join('')}</select>` : ''}
+      ${!r.magic && n > 0 ? `<select class="f movesel givesel" data-cgive="${i}" aria-label="Give or drop ${esc(r.name || 'this')}"><option value="">${giveTargets(c).length ? 'Give or drop…' : 'Drop…'}</option>${giveTargets(c).map(p => `<option value="${esc(p.id)}">Give to ${esc(p.name)}</option>`).join('')}<option value="drop">Drop it</option></select>` : ''}
       <button class="x" type="button" data-act="rowdel" data-list="consumables" data-i="${i}" aria-label="Remove">×</button></div>`;
   }).join('');
   const mrows = magic.map(({ m, left }) => `<details class="mi crow-mi"><summary><b>${esc(m.name)}</b> <span class="cnum">×${left}</span><button class="btn small" type="button" data-act="cmuse" data-cid="${esc(m.cid)}">Use</button></summary>
@@ -1106,11 +1106,12 @@ const giveTargets = c => INF.party(c);
 function moveSel(c, src, i) {
   const bags = bagsOf(c), row = src.startsWith('inv:') ? c.inv?.[src.slice(4)]?.[i] : c.bags?.[src.slice(4)]?.[i];
   const mates = row && !row.magic ? giveTargets(c) : []; // magic items are handed over in the DM's Magic Items app
-  if (!bags.length && !mates.length) return '';
+  if (!row) return '';
   const opts = bags.filter(b => `bag:${b.key}` !== src).map(b => `<option value="bag:${esc(b.key)}">Into ${esc(b.name)}</option>`);
   if (src.startsWith('bag:')) opts.unshift(`<option value="inv:${esc(R.invKey(row?.from))}">Take out (to ${esc(catName(R.invKey(row?.from)))})</option>`);
   if (mates.length) opts.push(`<optgroup label="Give to">${mates.map(p => `<option value="give:${esc(p.id)}">Give to ${esc(p.name)}</option>`).join('')}</optgroup>`);
-  return opts.length ? `<select class="f movesel" data-move="${esc(src)}|${i}" aria-label="Move or give"><option value="">${bags.length ? 'Move…' : 'Give…'}</option>${opts.join('')}</select>` : '';
+  if (!row.magic) opts.push('<option value="drop">Drop it</option>');
+  return opts.length ? `<select class="f movesel" data-move="${esc(src)}|${i}" aria-label="Move, give or drop"><option value="">Move…</option>${opts.join('')}</select>` : '';
 }
 // Hand some (or all) of an inventory row, or of a consumable, to another character
 async function giveTo(c, toId, item, take) {
@@ -1140,6 +1141,32 @@ function giveRow(c, src, i, toId) {
       // its attack goes with it
       if ((c.attacks || []).some(a => a.eqRow && a.eqRow === row.id)) { c.attacks = c.attacks.filter(a => !(a.eqRow && a.eqRow === row.id)); stamp(c, 'attacks'); }
     } else row.qty = qty - given;
+    stamp(c, sk === 'inv' ? `inv.${sKey}` : 'bags');
+  });
+}
+// Drop some (or all) of something: it's simply gone from the sheet
+function dropItem(c, name, n, take) {
+  let drop = n;
+  if (n > 1) {
+    const v = prompt(`How many ${name || 'of them'} will you drop? (1 to ${n})`, String(n));
+    if (v == null) { ctx.rerender(); return; }
+    drop = Math.min(n, Math.floor(Number(v)) || 0);
+    if (drop < 1) { ctx.rerender(); return; }
+  } else if (!confirm(`Drop ${name || 'this'}? It's gone from your sheet.`)) { ctx.rerender(); return; }
+  take(drop, drop >= n);
+  ctx.save(c); ctx.rerender();
+  ctx.toast(`Dropped ${drop > 1 ? `${drop} × ` : ''}${name || 'it'}.`);
+}
+function dropRow(c, src, i) {
+  const [sk, sKey] = [src.slice(0, 3), src.slice(4)];
+  const list = sk === 'inv' ? c.inv?.[sKey] : c.bags?.[sKey], row = list?.[i]; if (!row || row.magic) return;
+  const qty = row.qty === '' || row.qty == null ? 1 : Number(row.qty) || 1;
+  dropItem(c, row.name, qty, (n, all) => {
+    const at = list.indexOf(row); if (at < 0) return;
+    if (all) {
+      list.splice(at, 1);
+      if ((c.attacks || []).some(a => a.eqRow && a.eqRow === row.id)) { c.attacks = c.attacks.filter(a => !(a.eqRow && a.eqRow === row.id)); stamp(c, 'attacks'); }
+    } else row.qty = qty - n;
     stamp(c, sk === 'inv' ? `inv.${sKey}` : 'bags');
   });
 }
@@ -1348,9 +1375,16 @@ export function bindSheet(root, getChar) {
     if (mv && mv.value) {
       const [src, i] = mv.dataset.move.split('|');
       if (mv.value.startsWith('give:')) { giveRow(getChar(), src, Number(i), mv.value.slice(5)); return; }
+      if (mv.value === 'drop') { dropRow(getChar(), src, Number(i)); return; }
       moveRow(getChar(), src, Number(i), mv.value); return;
     }
     const cg = e.target.closest?.('[data-cgive]');
+    if (cg && cg.value === 'drop') {
+      const c = getChar(), r = (c.consumables || [])[Number(cg.dataset.cgive)]; if (!r) return;
+      const n = r.n === '' || r.n == null ? 1 : Number(r.n) || 0;
+      dropItem(c, r.name, n, (k, all) => { const at = c.consumables.indexOf(r); if (at < 0) return; if (all) c.consumables.splice(at, 1); else r.n = n - k; stamp(c, 'consumables'); });
+      return;
+    }
     if (cg && cg.value) { giveConsumable(getChar(), Number(cg.dataset.cgive), cg.value); return; }
     const ins = e.target.closest?.('[data-inside]');
     if (ins) putInside(getChar(), ins.dataset.inside, ins.value);
