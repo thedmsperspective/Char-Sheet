@@ -379,10 +379,10 @@ button.stat{cursor:pointer}
 .coinfoot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px}
 .invgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .tablewrap{overflow-x:auto}
-table.inv{width:100%;border-collapse:collapse;min-width:560px}
+table.inv{width:100%;border-collapse:collapse;min-width:440px}
 table.inv th{font-weight:500;font-size:.78rem;color:var(--muted);text-align:left;padding:2px 4px}
 table.inv td{padding:2px 3px}
-table.inv td:nth-child(1){width:34%}
+table.inv td:nth-child(1){width:46%}
 table.inv td:nth-child(2),table.inv td:nth-child(3){width:70px}
 table.inv td:nth-child(4){width:64px;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
 table.inv td.ctr{width:56px;text-align:center}
@@ -1040,3 +1040,7 @@ html[data-red="1"] .syncbtn .dot{background:#fff}
 .bagsize{display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 0 2px}
 .bagsize .mini{display:inline-flex;align-items:center;gap:6px}
 .bagsize .f.n{width:64px}
+
+/* an item's description: its own full-width line under the item, as tall as its text */
+table.inv tr.descrow td{padding:0 3px 10px;width:auto}
+table.inv textarea.invdesc{width:100%;min-height:2.1em;resize:none;overflow:hidden;line-height:1.35;font-size:.95em;display:block}
