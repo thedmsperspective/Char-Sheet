@@ -771,6 +771,57 @@ function applyLoot(c) {
   toast(`New loot from your DM: ${news.join(' · ')}.`);
   return true;
 }
+// An item handed over by another character (or put back, when a hand-over didn't happen): into its section, a
+// weapon with its attack, a consumable onto its stack. rid marks a gift already taken in.
+function addGift(c, g, rid = '', back = false) {
+  if (!g?.name) return false;
+  if (rid && (c.giftsGot || {})[rid]) return false;
+  const qty = Math.max(1, Math.floor(Number(g.qty)) || 1);
+  if (g.sec === 'consumables') {
+    const list = (c.consumables ||= []), have = list.find(r => String(r.name || '').toLowerCase() === String(g.name).toLowerCase() && !r.magic);
+    if (have) have.n = (have.n === '' || have.n == null ? 1 : Number(have.n) || 0) + qty; else list.push({ id: uid(), name: g.name, n: qty, desc: g.desc || '' });
+    stamp(c, 'consumables');
+  } else {
+    const sec = R.invKey(g.sec || 'gear'), it = g.eqId ? L.get(g.eqId) : null;
+    const row = { id: uid(), name: g.name, wt: g.wt ?? '', qty, magic: false, desc: g.desc || '', ...(it ? { eqId: it.id } : {}) };
+    c.inv[sec] = [...(c.inv[sec] || []), row]; stamp(c, `inv.${sec}`);
+    if (it?.cat === 'weapon') addWeaponAttack(c, it, row);
+  }
+  if (rid) { c.giftsGot = Object.fromEntries(Object.entries({ ...(c.giftsGot || {}), [rid]: Date.now() }).slice(-100)); stamp(c, 'giftsGot'); }
+  save(c);
+  const what = `${qty > 1 ? `${qty} × ` : ''}${g.name}`;
+  toast(back ? `${what} came back to you.` : `${g.from || 'Someone'} gave you ${what}.`);
+  return true;
+}
+// Give something to another character. The DM's device hands it straight over; a player's goes through the DM's
+// device (only it knows every character's key), which hands it on the moment it sees it.
+async function giveItem(c, to, item) {
+  const Lv = await sync.live().catch(() => null);
+  const id = `g${uid()}`, gift = { ...item, from: c.name || '' };
+  if (isDm()) {
+    const r = state.chars.find(x => x.id === to.id) || await db.get(to.id);
+    if (r?.liveKey && Lv && await Lv.cput(r.liveKey, `ans/${id}`, { ok: true, t: Date.now(), gift })) { toast(`Gave ${item.name} to ${to.name}.`); return true; }
+    if (r) { // no live link for them: straight onto the sheet on this device (it reaches theirs through Drive)
+      const rc = upgrade(r); addGift(rc, gift, id); await db.put(rc); // its own save: the giver's save comes right after
+      state.chars = state.chars.map(x => (x.id === rc.id ? rc : x));
+      return true;
+    }
+    return false;
+  }
+  if (!c.liveKey || !Lv) return false;
+  if (!await Lv.cput(c.liveKey, `ask/${id}`, { kind: 'give', who: c.name || '', to: to.id, toName: to.name, item, t: Date.now() })) return false;
+  c.giving = [...(c.giving || []), { id, to: to.id, toName: to.name, item, t: Date.now() }]; stamp(c, 'giving');
+  toast(`${item.name} is on its way to ${to.name}.`);
+  return true;
+}
+// Take back something still waiting to be handed over
+async function giveCancel(c, id) {
+  const g = (c.giving || []).find(x => x.id === id); if (!g) return;
+  const Lv = await sync.live().catch(() => null);
+  if (c.liveKey && Lv) await Lv.cput(c.liveKey, `ask/${id}`, null);
+  c.giving = c.giving.filter(x => x !== g); stamp(c, 'giving');
+  addGift(c, g.item, '', true); renderSheet();
+}
 function renderSheet() {
   const c = state.cur; if (!c) return;
   applyLoot(c);
@@ -853,6 +904,15 @@ function liveFollow(c) {
       // the DM's answers to this character's requests (recovered ammunition)
       ...(typeof L.cwatchEach === 'function' ? [L.cwatchEach(key, 'ans', (rid, a) => {
         const c = cur(); if (!c || !a) return;
+        // something another character gave this one
+        if (a.gift) { addGift(c, a.gift, rid); redrawSoon(); L.cput(key, `ans/${rid}`, null); return; }
+        // something this character gave: handed over (or not, and it comes back)
+        const gv = (c.giving || []).find(x => x.id === rid);
+        if (gv) {
+          c.giving = c.giving.filter(x => x !== gv); stamp(c, 'giving');
+          if (a.ok) { save(c); toast(`${gv.toName || 'They'} got ${gv.item?.name || 'it'}.`); } else addGift(c, gv.item, '', true);
+          redrawSoon(); L.cput(key, `ans/${rid}`, null); return;
+        }
         // "It was destroyed" (a last charge): the DM's answer
         const dead = Object.entries(c.chargeReq || {}).find(([, id]) => id === rid);
         if (dead) {
@@ -1405,6 +1465,7 @@ const sheetCtx = {
   // a magic consumable used (the Magic Items app counts it); null takes it back
   liveUse: (key, id, u) => sync.live().then(L => (L ? L.cput(key, `used/${id}`, u) : false)).catch(() => false),
   liveAsk: (key, id, req) => sync.live().then(L => (L ? L.cput(key, `ask/${id}`, req) : false)).catch(() => false),
+  giveItem, giveCancel,
   rerender: () => renderSheet(),
   themeChanged, closeLook, openAbility, openAc,
   picked, viewEntry,

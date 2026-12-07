@@ -127,8 +127,18 @@ export function syncAuto(c) {
     const prev = c.autoVals[path];
     const cur = getPath(c, path);
     if (val === undefined || val === null) val = '';
+    if (append) {
+      // a list of words (languages, tools): never emptied or rewritten, only given the words it doesn't have yet.
+      // (Before the Library has loaded, or for a race it doesn't know, there's nothing to add, and nothing changes.)
+      if (!val || val === prev) return; // nothing new from the race or background: what's typed stays as it is
+      const was = String(prev || '').toLowerCase();
+      const have = String(cur || '').toLowerCase();
+      const add = val.split(/\s*(?:[,;]|\band\b)\s*/i).map(x => x.trim()).filter(x => x && !have.includes(x.toLowerCase()) && !was.includes(x.toLowerCase())); // nor what they took out
+      if (add.length) { setPath(c, path, cur ? `${cur}, ${add.join(', ')}` : add.join(', ')); touched.add(path); }
+      c.autoVals[path] = val;
+      return;
+    }
     if (cur === '' || cur == null || cur === prev || cur === DEFAULTS[path]) { if (cur !== val) { setPath(c, path, val); touched.add(path); } }
-    else if (append && val && !String(cur).includes(val)) { setPath(c, path, `${cur}; ${val}`); touched.add(path); }
     c.autoVals[path] = val;
   };
   if (race) setVal('speed', L.speedText(raceChain));

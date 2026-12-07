@@ -183,7 +183,7 @@ function savesSkills(c) {
       <div class="pgroup"><span class="lbl">Weapons</span>${chkL(c, 'profs.simple', 'Simple')}${chkL(c, 'profs.martial', 'Martial')}</div>
       <div class="hf"><span class="lbl">Other weapons</span>${txtL(c, 'profs.weaponsOther')}</div>
       <div class="hf"><span class="lbl">Tools</span>${areaL(c, 'profs.tools', '', 2)}</div>`),
-    langs: panel('Languages', areaL(c, 'languages', 'Common, …', 2)),
+    langs: panel('Languages', area(c, 'languages', 'Common, …', 2)), // players keep their own list
   };
 }
 
@@ -416,11 +416,12 @@ function consumablesBox(c) {
       <input class="f" data-k="consumables.${i}.name" value="${esc(r.name)}" placeholder="Torches" aria-label="Consumable" autocomplete="off">
       <input class="f n" data-k="consumables.${i}.n" data-type="num" inputmode="numeric" value="${esc(r.n)}" placeholder="1" aria-label="How many">
       ${wait ? '<span class="hint">Card on its way</span>' : `<button class="btn small" type="button" data-act="cuse" data-i="${i}" ${n > 0 ? '' : 'disabled'}>Use</button>`}
+      ${!r.magic && n > 0 && giveTargets(c).length ? `<select class="f movesel givesel" data-cgive="${i}" aria-label="Give ${esc(r.name || 'this')} to"><option value="">Give…</option>${giveTargets(c).map(p => `<option value="${esc(p.id)}">To ${esc(p.name)}</option>`).join('')}</select>` : ''}
       <button class="x" type="button" data-act="rowdel" data-list="consumables" data-i="${i}" aria-label="Remove">×</button></div>`;
   }).join('');
   const mrows = magic.map(({ m, left }) => `<details class="mi crow-mi"><summary><b>${esc(m.name)}</b> <span class="cnum">×${left}</span><button class="btn small" type="button" data-act="cmuse" data-cid="${esc(m.cid)}">Use</button></summary>
       <p class="sub">${esc([m.type, m.attune].filter(Boolean).join(' · '))}</p>${fmt(m.desc)}</details>`).join('');
-  return `<div class="slist conslist"><span class="lbl">Consumables</span>
+  return `${givingBox(c)}<div class="slist conslist"><span class="lbl">Consumables</span>
     ${mrows ? `<div class="cmagic">${mrows}</div>` : ''}
     <div data-list="consumables">${rows || (mrows ? '' : '<p class="empty">Nothing yet. Potions, scrolls, torches, rations and the like go here.</p>')}</div>
     <button class="linkbtn" type="button" data-act="rowadd" data-list="consumables">Add a consumable</button></div>`;
@@ -1064,6 +1065,7 @@ function pageInventory(c) {
   ${(c.magicItems || []).length ? panel('Magic items from your DM', `<div class="tablewrap"><table class="inv"><thead><tr><th>Item</th><th>Weight</th><th>Attunement</th></tr></thead><tbody>
     ${c.magicItems.filter(m => !m.consumable || miLeft(c, m) > 0).map(m => `<tr><td><details class="mi"><summary><b>${esc(m.name)}</b>${m.consumable ? ` ×${miLeft(c, m)}` : ''}</summary><p class="sub">${esc(m.type || '')}</p>${m.consumable ? '' : miActs(c, m)}${notchBox(c, `mi.${m.cid}`, miNotch(c, m))}${fmt(m.desc)}</details></td><td class="num">${m.weight ? `${m.weight} lb` : '—'}</td><td>${m.attuned ? '<span class="attb">Attuned</span>' : esc(m.attune || 'None')}</td></tr>`).join('')}
     </tbody></table></div><p class="hint">Your DM manages these in the magic item app.</p>`, 'invcat') : ''}
+  ${givingBox(c) ? panel('Giving', givingBox(c), 'invcat') : ''}
   ${containersHtml(c)}
   <div class="invgrid">${cats}</div>`;
 }
@@ -1099,12 +1101,63 @@ function apprTag(c, r) {
   const l = (c.sn?.loot || []).find(x => x.id === r.lootId);
   return l?.shown ? `<span class="appr">Appraised: ${esc(l.shown)}</span>` : '';
 }
+// Who an item can be handed to: the rest of the party (the DM's roster for this campaign)
+const giveTargets = c => INF.party(c);
 function moveSel(c, src, i) {
-  const bags = bagsOf(c); if (!bags.length) return '';
-  const row = src.startsWith('inv:') ? c.inv?.[src.slice(4)]?.[i] : c.bags?.[src.slice(4)]?.[i];
+  const bags = bagsOf(c), row = src.startsWith('inv:') ? c.inv?.[src.slice(4)]?.[i] : c.bags?.[src.slice(4)]?.[i];
+  const mates = row && !row.magic ? giveTargets(c) : []; // magic items are handed over in the DM's Magic Items app
+  if (!bags.length && !mates.length) return '';
   const opts = bags.filter(b => `bag:${b.key}` !== src).map(b => `<option value="bag:${esc(b.key)}">Into ${esc(b.name)}</option>`);
   if (src.startsWith('bag:')) opts.unshift(`<option value="inv:${esc(R.invKey(row?.from))}">Take out (to ${esc(catName(R.invKey(row?.from)))})</option>`);
-  return opts.length ? `<select class="f movesel" data-move="${esc(src)}|${i}" aria-label="Move"><option value="">Move…</option>${opts.join('')}</select>` : '';
+  if (mates.length) opts.push(`<optgroup label="Give to">${mates.map(p => `<option value="give:${esc(p.id)}">Give to ${esc(p.name)}</option>`).join('')}</optgroup>`);
+  return opts.length ? `<select class="f movesel" data-move="${esc(src)}|${i}" aria-label="Move or give"><option value="">${bags.length ? 'Move…' : 'Give…'}</option>${opts.join('')}</select>` : '';
+}
+// Hand some (or all) of an inventory row, or of a consumable, to another character
+async function giveTo(c, toId, item, take) {
+  const to = giveTargets(c).find(p => p.id === toId); if (!to) return;
+  const n = Math.max(1, Number(item.qty) || 1);
+  let give = n;
+  if (n > 1) {
+    const v = prompt(`How many ${item.name || 'of them'} will you give ${to.name}? (1 to ${n})`, String(n));
+    if (v == null) { ctx.rerender(); return; }
+    give = Math.min(n, Math.floor(Number(v)) || 0);
+    if (give < 1) { ctx.rerender(); return; }
+  }
+  const ok = await ctx.giveItem(c, to, { ...item, qty: give });
+  if (!ok) { ctx.toast("Can't hand it over right now: the live link isn't reachable. Try again in a moment."); ctx.rerender(); return; }
+  take(give, give >= n);
+  ctx.save(c); ctx.rerender();
+}
+function giveRow(c, src, i, toId) {
+  const [sk, sKey] = [src.slice(0, 3), src.slice(4)];
+  const list = sk === 'inv' ? c.inv?.[sKey] : c.bags?.[sKey], row = list?.[i]; if (!row || row.magic) return;
+  const qty = row.qty === '' || row.qty == null ? 1 : Number(row.qty) || 1;
+  const item = { name: row.name || '', wt: row.wt, qty, desc: row.desc || '', sec: R.invKey(sk === 'inv' ? sKey : row.from), ...(row.eqId ? { eqId: row.eqId } : {}) };
+  return giveTo(c, toId, item, (given, all) => {
+    const at = list.indexOf(row); if (at < 0) return;
+    if (all) {
+      list.splice(at, 1);
+      // its attack goes with it
+      if ((c.attacks || []).some(a => a.eqRow && a.eqRow === row.id)) { c.attacks = c.attacks.filter(a => !(a.eqRow && a.eqRow === row.id)); stamp(c, 'attacks'); }
+    } else row.qty = qty - given;
+    stamp(c, sk === 'inv' ? `inv.${sKey}` : 'bags');
+  });
+}
+function giveConsumable(c, i, toId) {
+  const r = (c.consumables || [])[i]; if (!r || r.magic) return;
+  const n = r.n === '' || r.n == null ? 1 : Number(r.n) || 0; if (n < 1) return;
+  return giveTo(c, toId, { name: r.name || '', qty: n, desc: r.desc || '', sec: 'consumables' }, (given, all) => {
+    const at = c.consumables.indexOf(r); if (at < 0) return;
+    if (all) c.consumables.splice(at, 1); else r.n = n - given;
+    stamp(c, 'consumables');
+  });
+}
+// Items on their way to someone (waiting for the DM's device to hand them over)
+function givingBox(c) {
+  const g = c.giving || []; if (!g.length) return '';
+  return `<div class="givebox"><span class="lbl">On the way</span>${g.map(x => `<div class="giverow"><span>${Number(x.item?.qty) > 1 ? `${Number(x.item.qty)} × ` : ''}<b>${esc(x.item?.name || 'Something')}</b> to ${esc(x.toName || 'someone')}</span>
+    <button class="btn small" type="button" data-act="givecancel" data-id="${esc(x.id)}">Take it back</button></div>`).join('')}
+    <p class="hint">Handed over as soon as your DM's device is online with any of their apps open.</p></div>`;
 }
 // Which containers are folded shut, remembered on this device only
 const FOLD_KEY = 'cs-bag-folded';
@@ -1292,7 +1345,13 @@ export function bindSheet(root, getChar) {
   root.addEventListener('change', e => { const s = e.target.closest?.('[data-ammoto]'); if (s && s.value) ammoRecover(getChar(), Number(s.dataset.ammoto), Number(s.value)); });
   root.addEventListener('change', e => {
     const mv = e.target.closest?.('[data-move]');
-    if (mv && mv.value) { const [src, i] = mv.dataset.move.split('|'); moveRow(getChar(), src, Number(i), mv.value); return; }
+    if (mv && mv.value) {
+      const [src, i] = mv.dataset.move.split('|');
+      if (mv.value.startsWith('give:')) { giveRow(getChar(), src, Number(i), mv.value.slice(5)); return; }
+      moveRow(getChar(), src, Number(i), mv.value); return;
+    }
+    const cg = e.target.closest?.('[data-cgive]');
+    if (cg && cg.value) { giveConsumable(getChar(), Number(cg.dataset.cgive), cg.value); return; }
     const ins = e.target.closest?.('[data-inside]');
     if (ins) putInside(getChar(), ins.dataset.inside, ins.value);
   });
@@ -1400,6 +1459,7 @@ function act(b, c, root) {
       return touch(d.list);
     }
     case 'defadd': c.defenses.push({ kind: d.kind, what: '', src: '', id: uid() }); ctx.openNew = `defenses.${c.defenses.length - 1}`; return touch('defenses');
+    case 'givecancel': return ctx.giveCancel(c, d.id);
     case 'rank': { const k = d.s; c.skills[k] = ((Number(c.skills[k]) || 0) + 1) % 3; return touch(`skills.${k}`); }
     case 'insp': c.inspiration = !c.inspiration; return touch('inspiration');
     case 'death': {
