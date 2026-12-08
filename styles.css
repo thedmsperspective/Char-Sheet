@@ -1051,3 +1051,5 @@ table.inv textarea.invdesc{width:100%;min-height:2.1em;resize:none;overflow:hidd
 .star.book{font-size:1em;filter:grayscale(1);opacity:.55}
 .star.book.on{filter:none;opacity:1}
 .sprow.ritonly{opacity:.85}
+
+.sprow .spother{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}

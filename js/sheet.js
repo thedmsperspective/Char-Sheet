@@ -893,7 +893,7 @@ function pageSpells(c) {
         <button type="button" class="spname" data-act="libview" data-id="${s.id}">${esc(s.name)}${s.conc ? ' <i class="tag">C</i>' : ''}${s.ritual ? ' <i class="tag">R</i>' : ''}${isOther ? ` <i class="tag">${counts ? 'other list · counts as known' : 'other list'}</i>` : ''}${rit && view === 'mine' ? ' <i class="tag">ritual only</i>' : ''}${inBook && view === 'all' ? ' <i class="tag">in spellbook</i>' : ''}</button>
         <span class="spmeta">${esc(s.time || '')} · ${esc(s.range || '')}</span>
         ${l > 0 ? `<button class="btn small" type="button" data-act="cast" data-id="${s.id}"${rit ? ' data-ritual="1"' : ''}>Cast</button>` : '<span></span>'}
-        ${isOther && !isPlayer() ? `${l > 0 ? `<button class="btn small ${counts ? 'on' : ''}" type="button" data-act="othercount" data-id="${s.id}" aria-pressed="${counts}" title="Magical Secrets counts toward spells known; racial and feat spells, and Additional Magical Secrets, don't">${counts ? 'Counts as known' : 'Extra'}</button>` : ''}<button class="x" type="button" data-act="otherdel" data-id="${s.id}" aria-label="Remove">×</button>` : ''}
+        ${isOther && !isPlayer() ? `<span class="spother">${l > 0 ? `<button class="btn small ${counts ? 'on' : ''}" type="button" data-act="othercount" data-id="${s.id}" aria-pressed="${counts}" title="Magical Secrets counts toward spells known; racial and feat spells, and Additional Magical Secrets, don't">${counts ? 'Counts as known' : 'Extra'}</button>` : ''}<button class="x" type="button" data-act="otherdel" data-id="${s.id}" aria-label="Remove ${esc(s.name)} from the other lists" title="Remove from this sheet">×</button></span>` : ''}
       </div>`;
     }).join('')}</section>`);
   }
