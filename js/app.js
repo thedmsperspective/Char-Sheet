@@ -656,7 +656,7 @@ function masteryDialog() {
   });
 }
 
-function castSpell(id) {
+function castSpell(id, ritualOnly = false) {
   const c = state.cur, s = L.get(id); if (!s) return;
   const mode = L.tableSettings().spellMode;
   const info = M.casterInfo(c);
@@ -666,7 +666,11 @@ function castSpell(id) {
   const levels = [];
   for (let l = Number(s.level) || 1; l <= Math.max(info.maxLevel, 0); l++) levels.push(l);
   const st = { lvl: pactOk ? info.pact.level : levels[0], pact: !!pactOk, done: null };
+  const ritualText = `${s.name} as a ritual: it takes 10 minutes longer to cast and uses no ${mode === 'points' ? 'spell points' : 'spell slot'}.`;
   const draw = () => {
+    // a ritual from a Wizard's spellbook that isn't prepared: only as a ritual
+    if (ritualOnly) return `<h2>Cast ${esc(s.name)}</h2><p>${esc(ritualText)}</p><p class="hint">It's in your spellbook but not prepared, so you can only cast it as a ritual.</p>
+      <div class="row end"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="button" data-cast-ritual>Cast as a ritual</button></div>`;
     if (st.done) {
       const d = st.done;
       const concRem = s.conc ? remindersFor(c, 'conc') : [];
@@ -689,9 +693,10 @@ function castSpell(id) {
       ${opts.length ? `<div class="pickrows">${opts.join('')}</div>` : '<p class="warn">You have no way to cast this spell yet.</p>'}
       ${plan.ok ? '' : `<p class="warn">${esc(plan.reason)}</p>`}
       ${s.higher ? `<p class="hint"><b>At Higher Levels.</b> ${esc(s.higher)}</p>` : ''}
-      <div class="row end"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="button" data-cast-go ${plan.ok && opts.length ? '' : 'disabled'}>Cast</button></div>`;
+      <div class="row end"><button class="btn ghost" type="button" data-close>Cancel</button>${s.ritual ? '<button class="btn" type="button" data-cast-ritual>Cast as a ritual</button>' : ''}<button class="btn primary" type="button" data-cast-go ${plan.ok && opts.length ? '' : 'disabled'}>Cast</button></div>`;
   };
   actDialog(draw, (e, paint) => {
+    if (e.target.closest('[data-cast-ritual]')) { toast(`Casting ${ritualText}`); $('#actDlg').close(); return; }
     if (e.target.closest('[data-cast-go]')) {
       const plan = M.planCast(c, st.lvl, mode, st.pact);
       if (!plan.ok) return toast(plan.reason);

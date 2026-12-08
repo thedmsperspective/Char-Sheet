@@ -1044,3 +1044,10 @@ html[data-red="1"] .syncbtn .dot{background:#fff}
 /* an item's description: its own full-width line under the item, as tall as its text */
 table.inv tr.descrow td{padding:0 3px 10px;width:auto}
 table.inv textarea.invdesc{width:100%;min-height:2.1em;resize:none;overflow:hidden;line-height:1.35;font-size:.95em;display:block}
+
+/* how many cantrips and spells a class gets, under its line on the Spells tab */
+.castcount{display:flex;flex-wrap:wrap;gap:2px 14px;padding:2px 0 8px;font-size:.9em;color:var(--muted)}
+.castcount b{color:var(--ink, inherit)}
+.star.book{font-size:1em;filter:grayscale(1);opacity:.55}
+.star.book.on{filter:none;opacity:1}
+.sprow.ritonly{opacity:.85}
