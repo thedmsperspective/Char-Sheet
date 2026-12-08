@@ -823,11 +823,14 @@ function pageSpells(c) {
     const vals = valsOf(x), col = n => { const v = vals.find(y => y.name.toLowerCase() === n)?.value; return v === '' || v == null || v === '—' ? null : Number(v); };
     const lvl = Number(x.k.level) || 0, type = x.sub?.caster || x.cls?.caster || '';
     const marked = (c.mySpells || []).map(id => L.get(id)).filter(s => s && !M.alwaysPrepared(c, s) && M.spellClass(c, s)?.k === x.k);
+    // spells from other lists the DM marked as counting (a Bard's Magical Secrets): toward the first class that knows its spells
+    const firstKnown = casters.find(y => valsOf(y).some(v => v.name.toLowerCase() === 'spells known' && v.value !== '' && v.value !== '—'));
+    const counted = firstKnown?.k === x.k ? (c.otherCounts || []).map(id => L.get(id)).filter(s => s && Number(s.level) > 0 && (c.otherSpells || []).includes(s.id) && M.spellClass(c, s)?.k !== x.k) : [];
     const parts = [];
     const cant = col('cantrips known');
     if (cant != null) parts.push(`Cantrips <b>${marked.filter(s => !Number(s.level)).length}</b> of ${cant}`);
     const known = col('spells known');
-    const lv = marked.filter(s => Number(s.level) > 0).length;
+    const lv = marked.filter(s => Number(s.level) > 0).length + counted.length;
     if (known != null) parts.push(`Spells known <b>${lv}</b> of ${known}`);
     else {
       const base = type === 'full' ? lvl : type === 'artificer' ? Math.ceil(lvl / 2) : type === 'half' ? (lvl >= 2 ? Math.floor(lvl / 2) : 0) : 0;
@@ -880,16 +883,17 @@ function pageSpells(c) {
     groups.push(`<section class="splvl ${l > maxLvl && l > 0 ? 'beyond' : ''}"><h4>${head}${l > maxLvl && l > 0 ? ' <small>not yet</small>' : ''}</h4>${list.map(s => {
       const always = M.alwaysPrepared(c, s), isMine = mine.has(s.id) || always;
       const isOther = other.some(o => o.id === s.id), wiz = wizSpell(s), inBook = wiz && book.has(s.id), rit = ritualOnly(s);
+      const counts = isOther && (c.otherCounts || []).includes(s.id);
       // a Wizard spell on the full list: 📖 copies it into the spellbook (preparing happens in the spellbook)
       const mark = always ? `<span class="always" title="${always === 'known' ? 'Always known (subclass); doesn\'t count against your spells known' : 'Always prepared (subclass)'}">Always</span>`
         : wiz && view === 'all' ? `<button type="button" class="star book ${inBook ? 'on' : ''}" data-act="book" data-id="${s.id}" aria-pressed="${inBook}" aria-label="${inBook ? 'Take out of' : 'Copy into'} your spellbook: ${esc(s.name)}" title="${inBook ? 'In your spellbook' : 'Copy into your spellbook'}">📖</button>`
         : `<button type="button" class="star ${mine.has(s.id) ? 'on' : ''}" data-act="mine" data-id="${s.id}" aria-pressed="${mine.has(s.id)}" aria-label="${mine.has(s.id) ? (wiz ? 'Unprepare' : 'Remove from my spells') : (wiz ? 'Prepare' : 'Add to my spells')}: ${esc(s.name)}" title="${wiz ? (mine.has(s.id) ? 'Prepared' : 'Prepare it') : ''}">★</button>`;
       return `<div class="sprow ${isMine ? 'mine' : ''}${rit ? ' ritonly' : ''}">
         ${mark}
-        <button type="button" class="spname" data-act="libview" data-id="${s.id}">${esc(s.name)}${s.conc ? ' <i class="tag">C</i>' : ''}${s.ritual ? ' <i class="tag">R</i>' : ''}${isOther ? ' <i class="tag">other list</i>' : ''}${rit && view === 'mine' ? ' <i class="tag">ritual only</i>' : ''}${inBook && view === 'all' ? ' <i class="tag">in spellbook</i>' : ''}</button>
+        <button type="button" class="spname" data-act="libview" data-id="${s.id}">${esc(s.name)}${s.conc ? ' <i class="tag">C</i>' : ''}${s.ritual ? ' <i class="tag">R</i>' : ''}${isOther ? ` <i class="tag">${counts ? 'other list · counts as known' : 'other list'}</i>` : ''}${rit && view === 'mine' ? ' <i class="tag">ritual only</i>' : ''}${inBook && view === 'all' ? ' <i class="tag">in spellbook</i>' : ''}</button>
         <span class="spmeta">${esc(s.time || '')} · ${esc(s.range || '')}</span>
         ${l > 0 ? `<button class="btn small" type="button" data-act="cast" data-id="${s.id}"${rit ? ' data-ritual="1"' : ''}>Cast</button>` : '<span></span>'}
-        ${isOther && !isPlayer() ? `<button class="x" type="button" data-act="otherdel" data-id="${s.id}" aria-label="Remove">×</button>` : ''}
+        ${isOther && !isPlayer() ? `${l > 0 ? `<button class="btn small ${counts ? 'on' : ''}" type="button" data-act="othercount" data-id="${s.id}" aria-pressed="${counts}" title="Magical Secrets counts toward spells known; racial and feat spells, and Additional Magical Secrets, don't">${counts ? 'Counts as known' : 'Extra'}</button>` : ''}<button class="x" type="button" data-act="otherdel" data-id="${s.id}" aria-label="Remove">×</button>` : ''}
       </div>`;
     }).join('')}</section>`);
   }
@@ -897,7 +901,7 @@ function pageSpells(c) {
   <div class="cols spcols">
     <div class="col">
       ${panel('Spellcasting', `${statLine}${resource}<p class="hint">Table Rules: ${mode === 'points' ? 'spell points' : 'spell slots'}. Your DM sets this for the whole table.</p>`)}
-      ${isPlayer() ? '' : panel('Spells from other lists', `<p class="hint">Racial spells, feats, Magical Secrets and the like.</p>
+      ${isPlayer() ? '' : panel('Spells from other lists', `<p class="hint">Racial spells, feats, Magical Secrets and the like. On each one in the spell list, <b>Extra</b> means it doesn't count toward spells known (racial and feat spells, Additional Magical Secrets); tap it to make it <b>Counts as known</b> (Magical Secrets).</p>
         <div class="row"><input class="f" id="otherSpell" list="dl-allspells" placeholder="Spell name" autocomplete="off" style="flex:1"><button class="btn small" type="button" data-act="otherspell">Add</button></div>
         <datalist id="dl-allspells">${L.all('spell').map(s => `<option value="${esc(s.name)}">${s.level ? `Level ${s.level}` : 'Cantrip'}</option>`).join('')}</datalist>`)}
     </div>
@@ -1783,6 +1787,12 @@ function act(b, c, root) {
       }
       const st = c.ip || 'ready'; c.ip = st === 'ready' ? 'spent' : 'ready'; return touch('ip'); }
     case 'cast': return ctx.cast(d.id, d.ritual === '1');
+    case 'othercount': {
+      if (isPlayer()) return;
+      const set = new Set(c.otherCounts || []);
+      set.has(d.id) ? set.delete(d.id) : set.add(d.id);
+      c.otherCounts = [...set]; return touch('otherCounts');
+    }
     case 'book': { // a Wizard's spellbook: taking a spell out also unprepares it
       const bk = new Set(c.spellbook || []);
       if (bk.has(d.id)) { bk.delete(d.id); if ((c.mySpells || []).includes(d.id)) { c.mySpells = c.mySpells.filter(x => x !== d.id); stamp(c, 'mySpells'); } }
