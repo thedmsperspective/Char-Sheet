@@ -139,7 +139,12 @@ export function alwaysPrepared(c, s) {
   return '';
 }
 // Which class's ability a spell uses (first matching class with a spellcasting ability)
+// Is this spell on one class row's list (its class's or its subclass's)?
+export const onList = (k, s) => !!k && ((s.classes || []).includes(k.clsId) || (!!k.subId && (s.subclasses || []).includes(k.subId)));
 export function spellClass(c, s) {
+  // a spell on more than one of their lists (a Cleric/Wizard's Detect Magic): the class it was prepared or learned as
+  const pin = c.prepAs?.[s.id];
+  if (pin) { const k = (c.classes || []).find(r => r.clsId === pin), cls = k && L.get(k.clsId); if (cls && onList(k, s)) return { k, cls }; }
   for (const k of c.classes || []) {
     const cls = L.get(k.clsId);
     if (cls && ((s.classes || []).includes(cls.id) || (s.subclasses || []).includes(k.subId))) return { k, cls };

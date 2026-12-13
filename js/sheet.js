@@ -811,7 +811,12 @@ function pageSpells(c) {
   const ABN = Object.fromEntries(R.ABILS);
   // A Wizard keeps a spellbook: the Wizard list → their spellbook → what's prepared today
   const wizRow = (c.classes || []).find(k => /^wizard$/i.test(L.get(k.clsId)?.name || k.name || ''));
-  const wizSpell = s => !!wizRow && Number(s.level) > 0 && M.spellClass(c, s)?.k === wizRow;
+  // on the Wizard's list (even when another class has it too)
+  const wizSpell = s => !!wizRow && Number(s.level) > 0 && M.onList(wizRow, s);
+  // the other spellcasting class that has it too (a Cleric/Wizard's Detect Magic), if any
+  const otherRow = s => (c.classes || []).find(k => k !== wizRow && L.get(k.clsId)?.caster && M.onList(k, s));
+  const prepAs = id => c.prepAs?.[id] || '';
+  const asWizard = s => mine.has(s.id) && (prepAs(s.id) ? prepAs(s.id) === wizRow?.clsId : !otherRow(s));
   if (wizRow && !Array.isArray(c.spellbook)) { // the first time: what they'd marked becomes their spellbook
     c.spellbook = (c.mySpells || []).filter(id => { const s = L.get(id); return s && wizSpell(s); });
     stamp(c, 'spellbook'); ctx.save(c);
@@ -872,7 +877,7 @@ function pageSpells(c) {
   const avail = [...M.availableSpells(c), ...other.filter(s => !M.availableSpells(c).some(x => x.id === s.id))];
   const maxLvl = M.maxCastLevel(c);
   // a Wizard's spellbook rituals can be cast as rituals without being prepared
-  const ritualOnly = s => wizSpell(s) && book.has(s.id) && s.ritual && !mine.has(s.id);
+  const ritualOnly = s => wizSpell(s) && book.has(s.id) && s.ritual && !asWizard(s) && !mine.has(s.id);
   const view = filter === 'book' && !wizRow ? 'mine' : filter;
   const shown = avail.filter(s => view === 'all' || (view === 'book' ? wizSpell(s) && book.has(s.id) : mine.has(s.id) || M.alwaysPrepared(c, s) || ritualOnly(s)));
   const groups = [];
@@ -885,12 +890,17 @@ function pageSpells(c) {
       const isOther = other.some(o => o.id === s.id), wiz = wizSpell(s), inBook = wiz && book.has(s.id), rit = ritualOnly(s);
       const counts = isOther && (c.otherCounts || []).includes(s.id);
       // a Wizard spell on the full list: 📖 copies it into the spellbook (preparing happens in the spellbook)
+      const alt = wiz ? otherRow(s) : null, altName = alt ? (L.get(alt.clsId)?.name || alt.name) : '';
+      // which class the star prepares it as: the Wizard in the spellbook, the other class on the full list
+      const starAs = wiz ? (view === 'book' ? wizRow.clsId : view === 'all' ? alt?.clsId || '' : prepAs(s.id) || (alt ? alt.clsId : wizRow.clsId)) : '';
+      const starOn = mine.has(s.id) && (!wiz || !alt || view === 'mine' || (view === 'book' ? asWizard(s) : !asWizard(s)));
+      const star = `<button type="button" class="star ${starOn ? 'on' : ''}" data-act="mine" data-id="${s.id}"${starAs ? ` data-as="${esc(starAs)}"` : ''} aria-pressed="${starOn}" aria-label="${starOn ? (wiz ? 'Unprepare' : 'Remove from my spells') : (wiz ? 'Prepare' : 'Add to my spells')}${alt && view !== 'mine' ? ` as a ${esc(view === 'book' ? 'Wizard' : altName)} spell` : ''}: ${esc(s.name)}" title="${alt && view === 'all' ? `Prepare it as a ${esc(altName)} spell` : wiz ? (starOn ? 'Prepared' : 'Prepare it') : ''}">★</button>`;
       const mark = always ? `<span class="always" title="${always === 'known' ? 'Always known (subclass); doesn\'t count against your spells known' : 'Always prepared (subclass)'}">Always</span>`
-        : wiz && view === 'all' ? `<button type="button" class="star book ${inBook ? 'on' : ''}" data-act="book" data-id="${s.id}" aria-pressed="${inBook}" aria-label="${inBook ? 'Take out of' : 'Copy into'} your spellbook: ${esc(s.name)}" title="${inBook ? 'In your spellbook' : 'Copy into your spellbook'}">📖</button>`
-        : `<button type="button" class="star ${mine.has(s.id) ? 'on' : ''}" data-act="mine" data-id="${s.id}" aria-pressed="${mine.has(s.id)}" aria-label="${mine.has(s.id) ? (wiz ? 'Unprepare' : 'Remove from my spells') : (wiz ? 'Prepare' : 'Add to my spells')}: ${esc(s.name)}" title="${wiz ? (mine.has(s.id) ? 'Prepared' : 'Prepare it') : ''}">★</button>`;
+        : wiz && view === 'all' ? `<span class="marks"><button type="button" class="star book ${inBook ? 'on' : ''}" data-act="book" data-id="${s.id}" aria-pressed="${inBook}" aria-label="${inBook ? 'Take out of' : 'Copy into'} your spellbook: ${esc(s.name)}" title="${inBook ? 'In your spellbook' : 'Copy into your spellbook'}">📖</button>${alt ? star : ''}</span>`
+        : star;
       return `<div class="sprow ${isMine ? 'mine' : ''}${rit ? ' ritonly' : ''}">
         ${mark}
-        <button type="button" class="spname" data-act="libview" data-id="${s.id}">${esc(s.name)}${s.conc ? ' <i class="tag">C</i>' : ''}${s.ritual ? ' <i class="tag">R</i>' : ''}${isOther ? ` <i class="tag">${counts ? 'other list · counts as known' : 'other list'}</i>` : ''}${rit && view === 'mine' ? ' <i class="tag">ritual only</i>' : ''}${inBook && view === 'all' ? ' <i class="tag">in spellbook</i>' : ''}</button>
+        <button type="button" class="spname" data-act="libview" data-id="${s.id}">${esc(s.name)}${s.conc ? ' <i class="tag">C</i>' : ''}${s.ritual ? ' <i class="tag">R</i>' : ''}${isOther ? ` <i class="tag">${counts ? 'other list · counts as known' : 'other list'}</i>` : ''}${rit && view === 'mine' ? ' <i class="tag">ritual only</i>' : ''}${inBook && view === 'all' ? ' <i class="tag">in spellbook</i>' : ''}${casters.length > 1 && isMine && !always && view === 'mine' ? ` <i class="tag">${esc(M.spellClass(c, s)?.cls?.name || '')}</i>` : ''}</button>
         <span class="spmeta">${esc(s.time || '')} · ${esc(s.range || '')}</span>
         ${l > 0 ? `<button class="btn small" type="button" data-act="cast" data-id="${s.id}"${rit ? ' data-ritual="1"' : ''}>Cast</button>` : '<span></span>'}
         ${isOther && !isPlayer() ? `<span class="spother">${l > 0 ? `<button class="btn small ${counts ? 'on' : ''}" type="button" data-act="othercount" data-id="${s.id}" aria-pressed="${counts}" title="Magical Secrets counts toward spells known; racial and feat spells, and Additional Magical Secrets, don't">${counts ? 'Counts as known' : 'Extra'}</button>` : ''}<button class="x" type="button" data-act="otherdel" data-id="${s.id}" aria-label="Remove ${esc(s.name)} from the other lists" title="Remove from this sheet">×</button></span>` : ''}
@@ -1795,13 +1805,19 @@ function act(b, c, root) {
     }
     case 'book': { // a Wizard's spellbook: taking a spell out also unprepares it
       const bk = new Set(c.spellbook || []);
-      if (bk.has(d.id)) { bk.delete(d.id); if ((c.mySpells || []).includes(d.id)) { c.mySpells = c.mySpells.filter(x => x !== d.id); stamp(c, 'mySpells'); } }
+      // out of the spellbook: no longer prepared as a Wizard spell (prepared as their other class, it stays)
+      const wr = (c.classes || []).find(k => /^wizard$/i.test(L.get(k.clsId)?.name || k.name || ''));
+      const asOther = c.prepAs?.[d.id] && c.prepAs[d.id] !== wr?.clsId;
+      if (bk.has(d.id)) { bk.delete(d.id); if (!asOther && (c.mySpells || []).includes(d.id)) { c.mySpells = c.mySpells.filter(x => x !== d.id); stamp(c, 'mySpells'); } }
       else bk.add(d.id);
       c.spellbook = [...bk]; return touch('spellbook');
     }
     case 'mine': {
-      const set = new Set(c.mySpells || []);
-      set.has(d.id) ? set.delete(d.id) : set.add(d.id);
+      const set = new Set(c.mySpells || []), was = c.prepAs?.[d.id] || '';
+      // on two of their lists: prepared as the class the star was pressed for (switching class keeps it prepared)
+      if (d.as && set.has(d.id) && was && was !== d.as) { c.prepAs = { ...c.prepAs, [d.id]: d.as }; stamp(c, 'prepAs'); return touch('mySpells'); }
+      if (set.has(d.id)) { set.delete(d.id); if (was) { const pa = { ...c.prepAs }; delete pa[d.id]; c.prepAs = pa; stamp(c, 'prepAs'); } }
+      else { set.add(d.id); if (d.as) { c.prepAs = { ...(c.prepAs || {}), [d.id]: d.as }; stamp(c, 'prepAs'); } }
       c.mySpells = [...set]; return touch('mySpells');
     }
     case 'spfilter': ctx.spellFilter = d.v; return ctx.rerender();
