@@ -1610,4 +1610,25 @@ function registerSW() {
   });
 }
 
+// Mouse wheels: some devices (a Chromebook in the launcher) don't scroll the sheet's own scrolling area. If a wheel
+// turn hasn't moved anything a moment later, scroll the nearest area that can scroll ourselves.
+const scrollerOf = el => {
+  for (let e = el; e && e !== document.body; e = e.parentElement) {
+    const st = getComputedStyle(e);
+    if (/(auto|scroll)/.test(st.overflowY) && e.scrollHeight > e.clientHeight + 1) return e;
+  }
+  return document.querySelector('.sheet:not([hidden])') || document.scrollingElement;
+};
+document.addEventListener('wheel', e => {
+  if (e.defaultPrevented || e.ctrlKey || !e.deltaY || e.target.closest?.('dialog[open] select, input[type=number]:focus')) return;
+  const box = scrollerOf(e.target); if (!box) return;
+  const top = box.scrollTop, dy = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? box.clientHeight : 1);
+  if ((dy < 0 && top <= 0) || (dy > 0 && top + box.clientHeight >= box.scrollHeight - 1)) return; // already at the end
+  // the browser scrolling on its own shows as a scroll event: then there's nothing to do
+  let moved = false; const seen = () => { moved = true; };
+  const tgt = box === document.scrollingElement ? window : box;
+  tgt.addEventListener('scroll', seen, { passive: true, once: true });
+  setTimeout(() => { tgt.removeEventListener('scroll', seen); if (!moved && box.scrollTop === top) box.scrollBy({ top: dy }); }, 180);
+}, { passive: true });
+
 start();
