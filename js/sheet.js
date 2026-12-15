@@ -705,9 +705,14 @@ function sectionHtml(c) {
   const ss = savesSkills(c);
   return {
     ...ss, combat: combat(c), dm: dmPanel(c), attacks: attacks(c), equipment: equipment(c), limited: limited(c),
-    bgfeat: isPlayer()
-      ? panel('Background feature', c.bgFeature?.name || c.bgFeature?.text ? `<details class="feat"><summary><span>${esc(c.bgFeature.name || 'Feature')}</span></summary><div class="ftext">${fmt(c.bgFeature.text)}</div></details>` : '<p class="empty">None yet.</p>')
-      : panel('Background feature', `${txt(c, 'bgFeature.name', 'Feature name')}${area(c, 'bgFeature.text', 'Full text', 3)}`),
+    bgfeat: (() => {
+      // a background variant (Myriad Operative of the Clasp Member): what it is, under the feature
+      const v = c.bgVariant ? (L.get(c.bgId)?.variants || []).find(x => x.name === c.bgVariant) : null;
+      const vbox = v ? `<details class="feat"><summary><span>${esc(v.name)}</span> <i class="tag">variant</i></summary><div class="ftext">${v.desc ? fmt(v.desc) : '<span class="hint">A variant of this background.</span>'}</div></details>` : '';
+      return isPlayer()
+        ? panel('Background feature', (c.bgFeature?.name || c.bgFeature?.text ? `<details class="feat"><summary><span>${esc(c.bgFeature.name || 'Feature')}</span></summary><div class="ftext">${fmt(c.bgFeature.text)}</div></details>` : (v ? '' : '<p class="empty">None yet.</p>')) + vbox)
+        : panel('Background feature', `${txt(c, 'bgFeature.name', 'Feature name')}${area(c, 'bgFeature.text', 'Full text', 3)}${vbox}`);
+    })(),
     racial: featureList(c, 'racial', R.F.is2024() ? 'Species traits' : 'Racial traits', { one: 'a trait', empty: 'Darkvision, ancestry traits…', locked: true }),
     classfeat: featureList(c, 'classFeat', 'Class features', { one: 'a feature', locked: true, top: featChoiceHtml(c) + classTableStrip(c) }),
     options: optionsPanel(c),

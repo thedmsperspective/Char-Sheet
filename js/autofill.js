@@ -61,6 +61,7 @@ export function withVariant(bg, name) {
   const out = { ...bg, variantOf: bg.name, name: `${bg.name} (${v.name})` };
   if (v.feature?.name || v.feature?.text) out.feature = { name: v.feature.name || bg.feature?.name || '', text: v.feature.text || '' };
   if ((v.skills || []).length) out.skills = v.skills;
+  if (String(v.desc || '').trim()) out.variantDesc = v.desc;
   for (const k of ['tools', 'languages', 'equipment']) if (String(v[k] || '').trim()) out[k] = v[k];
   return out;
 }

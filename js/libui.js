@@ -69,7 +69,7 @@ export function entryHtml(e) {
     add('Skills', names(e.skills || [])); add('Tools', esc(e.tools)); add('Languages', esc(e.languages)); add('Equipment', esc(e.equipment));
     const ft = L.get(e.feat); add('Background feat', ft ? `<button class="linkbtn" type="button" data-libopen="${ft.id}">${esc(ft.name)}</button>` : (e.feat ? 'Missing from the library' : ''));
     const vs = (e.variants || []).filter(v => v.name);
-    if (vs.length) add('Variants', vs.map(v => `<b>${esc(v.name)}</b>${v.feature?.name ? `: feature ${esc(v.feature.name)}` : ''}${(v.skills || []).length ? `; skills ${names(v.skills)}` : ''}${v.tools ? `; tools ${esc(v.tools)}` : ''}${v.languages ? `; languages ${esc(v.languages)}` : ''}${v.equipment ? `; equipment ${esc(v.equipment)}` : ''}`).join('<br>'));
+    if (vs.length) add('Variants', vs.map(v => `<b>${esc(v.name)}</b>${v.desc ? `<div class="hint" style="white-space:pre-wrap">${esc(v.desc)}</div>` : ''}${v.feature?.name ? `: feature ${esc(v.feature.name)}` : ''}${(v.skills || []).length ? `; skills ${names(v.skills)}` : ''}${v.tools ? `; tools ${esc(v.tools)}` : ''}${v.languages ? `; languages ${esc(v.languages)}` : ''}${v.equipment ? `; equipment ${esc(v.equipment)}` : ''}`).join('<br>'));
   }
   if (e.type === 'feat') add('Prerequisite', esc(e.prereq));
   if (e.type === 'class') add('Multiclassing prerequisite', esc(e.mc || mcDefault(e.name)));
@@ -292,7 +292,8 @@ function editorHtml(d) {
       case 'bgVariants': return rows(path, label, v, (r, i) => `<div class="stackf">
           <input class="f" data-f="${path}.${i}.name" value="${esc(r.name)}" placeholder="Variant name (Pirate)" aria-label="Variant name">
           <div class="row"><input class="f" data-f="${path}.${i}.feature.name" value="${esc(r.feature?.name)}" placeholder="Feature name (blank: same as the background)" aria-label="Variant feature name"></div>
-          <textarea class="f" data-f="${path}.${i}.feature.text" rows="3" placeholder="Feature text" aria-label="Variant feature text">${esc(r.feature?.text)}</textarea>
+          <textarea class="f" data-f="${path}.${i}.desc" rows="3" placeholder="Description: what this variant is (shown on the sheet with the background)" aria-label="Variant description">${esc(r.desc)}</textarea>
+          <textarea class="f" data-f="${path}.${i}.feature.text" rows="3" placeholder="Feature text (blank: same feature as the background)" aria-label="Variant feature text">${esc(r.feature?.text)}</textarea>
           <details class="vmore"${(r.skills || []).length || r.tools || r.languages || r.equipment ? ' open' : ''}><summary>It also changes skills, tools, languages or equipment</summary>
             <fieldset class="hf wide checks"><legend class="lbl">Skill proficiencies (none ticked: same as the background)</legend>${SKILLS.map(([k, n]) => `<label class="chk"><input type="checkbox" data-fset="${path}.${i}.skills" value="${k}" ${(r.skills || []).includes(k) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>
             <input class="f" data-f="${path}.${i}.tools" value="${esc(r.tools)}" placeholder="Tools (blank: same)" aria-label="Variant tools">
