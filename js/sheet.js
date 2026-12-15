@@ -96,7 +96,7 @@ function header(c) {
       <div class="hf wide"><span class="lbl">Class &amp; level</span><div data-list="classes">${classes}</div>
         ${isPlayer() ? '' : '<button class="linkbtn" type="button" data-act="rowadd" data-list="classes">Add a class (multiclass)</button>'}</div>
 ${raceFields(c)}
-      <div class="hf"><span class="lbl">Background</span>${pickInput('background', c.background, 'Pick or type', 'dl-bg', c.bgId)}</div>
+      <div class="hf"><span class="lbl">Background</span>${pickInput('background', c.background, 'Pick or type', 'dl-bg', c.bgId)}${bgVariantSel(c)}</div>
       <label class="hf"><span class="lbl">Alignment</span>${txt(c, 'alignment')}</label>
       <label class="hf"><span class="lbl">Player name</span>${txt(c, 'player')}</label>
       ${xpBlock(c)}
@@ -118,6 +118,13 @@ export function readyToLevel(c) {
   if (L.tableSettings().leveling === 'milestone') return false;
   const next = R.XP_TABLE[R.totalLevel(c)];
   return next != null && (Number(c.xp) || 0) >= next && R.totalLevel(c) < 20;
+}
+// A background with variants (Sailor → Pirate) gets a small Variant menu under it
+function bgVariantSel(c) {
+  const vs = (L.get(c.bgId)?.variants || []).filter(v => v.name);
+  if (!vs.length) return '';
+  const locked = isPlayer() && c.bgVariant && CHOOSE_ONCE.includes('background') && c.background;
+  return `<select class="f bgvar" data-k="bgVariant" data-pick aria-label="Background variant"${locked ? ' disabled title="Your DM can change this"' : ''}><option value="">No variant</option>${vs.map(v => `<option value="${esc(v.name)}" ${c.bgVariant === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>`;
 }
 const CHOOSE_ONCE = ['raceBase', 'race', 'background', 'classes.0.name'];
 // Race, then subrace: the main races in one list, and that race's subraces (or lineages) in a second, when it has any

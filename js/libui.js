@@ -68,6 +68,8 @@ export function entryHtml(e) {
   if (e.type === 'background') {
     add('Skills', names(e.skills || [])); add('Tools', esc(e.tools)); add('Languages', esc(e.languages)); add('Equipment', esc(e.equipment));
     const ft = L.get(e.feat); add('Background feat', ft ? `<button class="linkbtn" type="button" data-libopen="${ft.id}">${esc(ft.name)}</button>` : (e.feat ? 'Missing from the library' : ''));
+    const vs = (e.variants || []).filter(v => v.name);
+    if (vs.length) add('Variants', vs.map(v => `<b>${esc(v.name)}</b>${v.feature?.name ? `: feature ${esc(v.feature.name)}` : ''}${(v.skills || []).length ? `; skills ${names(v.skills)}` : ''}${v.tools ? `; tools ${esc(v.tools)}` : ''}${v.languages ? `; languages ${esc(v.languages)}` : ''}${v.equipment ? `; equipment ${esc(v.equipment)}` : ''}`).join('<br>'));
   }
   if (e.type === 'feat') add('Prerequisite', esc(e.prereq));
   if (e.type === 'class') add('Multiclassing prerequisite', esc(e.mc || mcDefault(e.name)));
@@ -212,7 +214,7 @@ const FIELDS = {
     ['classes', 'Class spell lists', 'classMulti'], ['subclasses', 'Subclass lists (domain, oath, expanded spells)', 'subMulti'], ['options', 'Class option lists (only for characters who picked that option)', 'optMulti'],
     ['desc', 'Full text', 'area'], ['higher', 'At Higher Levels', 'area'], ['tables', 'Tables: random rolls (d6, d100…), by level, or plain', 'xtables'], ['note', 'Table Rules note', 'area']],
   background: [['name', 'Name'], ['src', 'Book and page'], ['skills', 'Skill proficiencies', 'skills'], ['tools', 'Tools'], ['languages', 'Languages'],
-    ['feature.name', 'Feature name'], ['feature.text', 'Feature text', 'area'], ['feat', 'Assigned feat', 'featSel'], ['equipment', 'Equipment', 'area'], ['desc', 'Description', 'area'], ['tables', 'Tables: random rolls (d6, d100…), by level, or plain', 'xtables'], ['note', 'Table Rules note', 'area']],
+    ['feature.name', 'Feature name'], ['feature.text', 'Feature text', 'area'], ['feat', 'Assigned feat', 'featSel'], ['equipment', 'Equipment', 'area'], ['desc', 'Description', 'area'], ['variants', 'Variants (fill in only what each one changes)', 'bgVariants'], ['tables', 'Tables: random rolls (d6, d100…), by level, or plain', 'xtables'], ['note', 'Table Rules note', 'area']],
   feat: [['name', 'Name'], ['src', 'Book and page'], ['prereq', 'Prerequisite'], ['desc', 'Full text', 'area'], ['tables', 'Tables: random rolls (d6, d100…), by level, or plain', 'xtables'], ['note', 'Table Rules note', 'area']],
   boon: [['name', 'Name'], ['given', 'Given to', 'given'], ['dawnTemp', 'Temp HP at each dawn (0 for none)', 'num'], ['desc', 'Full text', 'area'], ['tables', 'Tables: random rolls (d6, d100…), by level, or plain', 'xtables'], ['note', 'Table Rules note', 'area']],
   item: [['name', 'Name'], ['cat', 'Kind', 'itemCat'], ['invCat', 'Goes in (the inventory section it lands in)', 'invCatSel'], ['sub', 'Group', 'text', 'Martial Melee, Light armor, Standard Gear'], ['src', 'Book and page'], ['cost', 'Cost', 'text', '15 gp'], ['wt', 'Weight (lb)', 'num'], ['container.on', 'Container', 'ctOn'], ['container.cap', 'Holds (lb)', 'ctCap'],
@@ -286,6 +288,17 @@ function editorHtml(d) {
       case 'raceParent': return `<label class="hf">${lab}<select class="f" data-f="${path}">${opt([['', 'Not a subrace'], ...L.all('race').filter(r => !r.parent && r.id !== d.id).map(r => [r.id, r.name])], v)}</select></label>`;
       case 'classSel': return `<label class="hf">${lab}<select class="f" data-f="${path}">${opt([['', 'Choose a class'], ...L.all('class').map(r => [r.id, r.name])], v)}</select></label>`;
       case 'featSel': return `<label class="hf">${lab}<select class="f" data-f="${path}">${opt([['', 'None'], ...L.all('feat').map(r => [r.id, r.name])], v)}</select><span class="hint">Added to the sheet automatically when a player picks this background.</span></label>`;
+      // a background's variants (Sailor → Pirate): each lists only what it changes; blank keeps the background's own
+      case 'bgVariants': return rows(path, label, v, (r, i) => `<div class="stackf">
+          <input class="f" data-f="${path}.${i}.name" value="${esc(r.name)}" placeholder="Variant name (Pirate)" aria-label="Variant name">
+          <div class="row"><input class="f" data-f="${path}.${i}.feature.name" value="${esc(r.feature?.name)}" placeholder="Feature name (blank: same as the background)" aria-label="Variant feature name"></div>
+          <textarea class="f" data-f="${path}.${i}.feature.text" rows="3" placeholder="Feature text" aria-label="Variant feature text">${esc(r.feature?.text)}</textarea>
+          <details class="vmore"${(r.skills || []).length || r.tools || r.languages || r.equipment ? ' open' : ''}><summary>It also changes skills, tools, languages or equipment</summary>
+            <fieldset class="hf wide checks"><legend class="lbl">Skill proficiencies (none ticked: same as the background)</legend>${SKILLS.map(([k, n]) => `<label class="chk"><input type="checkbox" data-fset="${path}.${i}.skills" value="${k}" ${(r.skills || []).includes(k) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>
+            <input class="f" data-f="${path}.${i}.tools" value="${esc(r.tools)}" placeholder="Tools (blank: same)" aria-label="Variant tools">
+            <input class="f" data-f="${path}.${i}.languages" value="${esc(r.languages)}" placeholder="Languages (blank: same)" aria-label="Variant languages">
+            <textarea class="f" data-f="${path}.${i}.equipment" rows="2" placeholder="Equipment (blank: same)" aria-label="Variant equipment">${esc(r.equipment)}</textarea>
+          </details></div>`, { name: '', feature: { name: '', text: '' } });
       case 'skills': return `<fieldset class="hf wide checks">${`<legend class="lbl">${label}</legend>`}${SKILLS.map(([k, n]) => `<label class="chk"><input type="checkbox" data-fset="${path}" value="${k}" ${(v || []).includes(k) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>`;
       case 'saves': return `<fieldset class="hf wide checks"><legend class="lbl">${label}</legend>${ABILS.map(([k, n]) => `<label class="chk"><input type="checkbox" data-fset="${path}" value="${k}" ${(v || []).includes(k) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>`;
       case 'armor': return `<fieldset class="hf checks"><legend class="lbl">${label}</legend>${Object.entries(ARMOR_L).map(([k, n]) => `<label class="chk"><input type="checkbox" data-fbool="${path}.${k}" ${v?.[k] ? 'checked' : ''}><span>${n.replace(' armor', '')}</span></label>`).join('')}</fieldset>`;

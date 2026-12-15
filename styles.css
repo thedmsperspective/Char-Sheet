@@ -1053,3 +1053,5 @@ table.inv textarea.invdesc{width:100%;min-height:2.1em;resize:none;overflow:hidd
 .sprow.ritonly{opacity:.85}
 
 .sprow .spother{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.bgvar{margin-top:4px}
+.vmore summary{cursor:pointer;font-size:.9em;margin:4px 0}

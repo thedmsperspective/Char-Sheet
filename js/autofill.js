@@ -54,12 +54,22 @@ export function featChoices(c) {
   return out;
 }
 
+// A background with its chosen variant (Sailor → Pirate): whatever the variant fills in replaces the background's
+export function withVariant(bg, name) {
+  const v = bg && name ? (bg.variants || []).find(x => x.name && x.name === name) : null;
+  if (!v) return bg;
+  const out = { ...bg, variantOf: bg.name, name: `${bg.name} (${v.name})` };
+  if (v.feature?.name || v.feature?.text) out.feature = { name: v.feature.name || bg.feature?.name || '', text: v.feature.text || '' };
+  if ((v.skills || []).length) out.skills = v.skills;
+  for (const k of ['tools', 'languages', 'equipment']) if (String(v[k] || '').trim()) out[k] = v[k];
+  return out;
+}
 export function syncAuto(c) {
   const touched = new Set();
   const added = { traits: 0, features: 0, other: 0, names: [] };
   const race = L.get(c.raceId);
   const raceChain = race ? [race.parent ? L.get(race.parent) : null, race].filter(Boolean) : [];
-  const bg = L.get(c.bgId);
+  const bg = withVariant(L.get(c.bgId), c.bgVariant);
   const picks = (c.classes || []).map(k => ({ k, cls: L.get(k.clsId), sub: L.get(k.subId), lvl: Number(k.level) || 0 }));
   const first = picks.find(p => p.cls);
   const picked = pickedNames(c);
