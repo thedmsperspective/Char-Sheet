@@ -62,7 +62,7 @@ export function withVariant(bg, name) {
   if (v.feature?.name || v.feature?.text) out.feature = { name: v.feature.name || bg.feature?.name || '', text: v.feature.text || '' };
   if ((v.skills || []).length) out.skills = v.skills;
   if (String(v.desc || '').trim()) out.variantDesc = v.desc;
-  for (const k of ['tools', 'languages', 'equipment']) if (String(v[k] || '').trim()) out[k] = v[k];
+  for (const k of ['tools', 'languages', 'equipment', 'skillChoice']) if (String(v[k] || '').trim()) out[k] = v[k];
   return out;
 }
 export function syncAuto(c) {
@@ -207,13 +207,14 @@ export function choiceList(c) {
     if (e.abilNote) soft(`${e.name}: ${e.abilNote}`);
   }
   const first = (c.classes || []).map(k => L.get(k.clsId)).find(Boolean);
-  if (first?.skillChoice) {
-    // gone on its own once they've picked that many skills of their own (ones not from race or background)
-    const want = skillPicksWanted(first.skillChoice);
-    const flags = new Set(c.autoFlags || []);
-    const picked = Object.entries(c.skills || {}).filter(([k, v]) => Number(v) >= 1 && !flags.has(`skills.${k}`)).length;
-    if (!(want && picked >= want)) soft(`${first.name} skills: ${first.skillChoice}`);
-  }
+  const bg = withVariant(L.get(c.bgId), c.bgVariant);
+  // the skills they pick themselves (class and background choices): each reminder goes on its own once they've
+  // picked enough skills of their own (ones the race or background didn't tick for them)
+  const flags = new Set(c.autoFlags || []);
+  const picked = Object.entries(c.skills || {}).filter(([k, v]) => Number(v) >= 1 && !flags.has(`skills.${k}`)).length;
+  const clsWant = first?.skillChoice ? skillPicksWanted(first.skillChoice) : 0, bgWant = bg?.skillChoice ? skillPicksWanted(bg.skillChoice) : 0;
+  if (first?.skillChoice && !(clsWant && picked >= clsWant)) soft(`${first.name} skills: ${first.skillChoice}`);
+  if (bg?.skillChoice && !(bgWant && picked >= (clsWant || 0) + bgWant)) soft(`${bg.name} background skills: ${bg.skillChoice}`);
   // a brand-new character with nothing in their pack yet: point to the class's starting equipment
   const packEmpty = !Object.values(c.inv || {}).some(l => l?.length) && !(c.attacks || []).length;
   if (first?.equipment && packEmpty && (c.classes || []).reduce((t, k) => t + (Number(k.level) || 0), 0) <= 1) soft(`${first.name} starting equipment: tap the i next to the class to see it.`);

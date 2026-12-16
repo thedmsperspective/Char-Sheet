@@ -66,7 +66,7 @@ export function entryHtml(e) {
   }
   if (e.type === 'subclass') add('Class', parent ? `<button class="linkbtn" type="button" data-libopen="${parent.id}">${esc(parent.name)}</button>` : '');
   if (e.type === 'background') {
-    add('Skills', names(e.skills || [])); add('Tools', esc(e.tools)); add('Languages', esc(e.languages)); add('Equipment', esc(e.equipment));
+    add('Skills', [names(e.skills || []), esc(e.skillChoice)].filter(Boolean).join(', plus ')); add('Tools', esc(e.tools)); add('Languages', esc(e.languages)); add('Equipment', esc(e.equipment));
     const ft = L.get(e.feat); add('Background feat', ft ? `<button class="linkbtn" type="button" data-libopen="${ft.id}">${esc(ft.name)}</button>` : (e.feat ? 'Missing from the library' : ''));
     const vs = (e.variants || []).filter(v => v.name);
     if (vs.length) add('Variants', vs.map(v => `<b>${esc(v.name)}</b>${v.desc ? `<div class="hint" style="white-space:pre-wrap">${esc(v.desc)}</div>` : ''}${v.feature?.name ? `: feature ${esc(v.feature.name)}` : ''}${(v.skills || []).length ? `; skills ${names(v.skills)}` : ''}${v.tools ? `; tools ${esc(v.tools)}` : ''}${v.languages ? `; languages ${esc(v.languages)}` : ''}${v.equipment ? `; equipment ${esc(v.equipment)}` : ''}`).join('<br>'));
@@ -213,7 +213,7 @@ const FIELDS = {
     ['components', 'Components', 'text', 'V, S, M'], ['material', 'Material'], ['duration', 'Duration'], ['conc', 'Concentration', 'bool'], ['ritual', 'Ritual', 'bool'],
     ['classes', 'Class spell lists', 'classMulti'], ['subclasses', 'Subclass lists (domain, oath, expanded spells)', 'subMulti'], ['options', 'Class option lists (only for characters who picked that option)', 'optMulti'],
     ['desc', 'Full text', 'area'], ['higher', 'At Higher Levels', 'area'], ['tables', 'Tables: random rolls (d6, d100…), by level, or plain', 'xtables'], ['note', 'Table Rules note', 'area']],
-  background: [['name', 'Name'], ['src', 'Book and page'], ['skills', 'Skill proficiencies', 'skills'], ['tools', 'Tools'], ['languages', 'Languages'],
+  background: [['name', 'Name'], ['src', 'Book and page'], ['skills', 'Skill proficiencies (the ones it always gives)', 'skills'], ['skillChoice', 'Skill choice (the player picks)', 'text', 'Choose one from Arcana, Nature or Religion'], ['tools', 'Tools'], ['languages', 'Languages'],
     ['feature.name', 'Feature name'], ['feature.text', 'Feature text', 'area'], ['feat', 'Assigned feat', 'featSel'], ['equipment', 'Equipment', 'area'], ['desc', 'Description', 'area'], ['variants', 'Variants (fill in only what each one changes)', 'bgVariants'], ['tables', 'Tables: random rolls (d6, d100…), by level, or plain', 'xtables'], ['note', 'Table Rules note', 'area']],
   feat: [['name', 'Name'], ['src', 'Book and page'], ['prereq', 'Prerequisite'], ['desc', 'Full text', 'area'], ['tables', 'Tables: random rolls (d6, d100…), by level, or plain', 'xtables'], ['note', 'Table Rules note', 'area']],
   boon: [['name', 'Name'], ['given', 'Given to', 'given'], ['dawnTemp', 'Temp HP at each dawn (0 for none)', 'num'], ['desc', 'Full text', 'area'], ['tables', 'Tables: random rolls (d6, d100…), by level, or plain', 'xtables'], ['note', 'Table Rules note', 'area']],
@@ -294,8 +294,9 @@ function editorHtml(d) {
           <div class="row"><input class="f" data-f="${path}.${i}.feature.name" value="${esc(r.feature?.name)}" placeholder="Feature name (blank: same as the background)" aria-label="Variant feature name"></div>
           <textarea class="f" data-f="${path}.${i}.desc" rows="3" placeholder="Description: what this variant is (shown on the sheet with the background)" aria-label="Variant description">${esc(r.desc)}</textarea>
           <textarea class="f" data-f="${path}.${i}.feature.text" rows="3" placeholder="Feature text (blank: same feature as the background)" aria-label="Variant feature text">${esc(r.feature?.text)}</textarea>
-          <details class="vmore"${(r.skills || []).length || r.tools || r.languages || r.equipment ? ' open' : ''}><summary>It also changes skills, tools, languages or equipment</summary>
+          <details class="vmore"${(r.skills || []).length || r.skillChoice || r.tools || r.languages || r.equipment ? ' open' : ''}><summary>It also changes skills, tools, languages or equipment</summary>
             <fieldset class="hf wide checks"><legend class="lbl">Skill proficiencies (none ticked: same as the background)</legend>${SKILLS.map(([k, n]) => `<label class="chk"><input type="checkbox" data-fset="${path}.${i}.skills" value="${k}" ${(r.skills || []).includes(k) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>
+            <input class="f" data-f="${path}.${i}.skillChoice" value="${esc(r.skillChoice)}" placeholder="Skill choice (blank: same as the background)" aria-label="Variant skill choice">
             <input class="f" data-f="${path}.${i}.tools" value="${esc(r.tools)}" placeholder="Tools (blank: same)" aria-label="Variant tools">
             <input class="f" data-f="${path}.${i}.languages" value="${esc(r.languages)}" placeholder="Languages (blank: same)" aria-label="Variant languages">
             <textarea class="f" data-f="${path}.${i}.equipment" rows="2" placeholder="Equipment (blank: same)" aria-label="Variant equipment">${esc(r.equipment)}</textarea>
