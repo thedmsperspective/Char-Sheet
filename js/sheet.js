@@ -708,7 +708,9 @@ function sectionHtml(c) {
     bgfeat: (() => {
       // a background variant (Myriad Operative of the Clasp Member): what it is, under the feature
       const v = c.bgVariant ? (L.get(c.bgId)?.variants || []).find(x => x.name === c.bgVariant) : null;
-      const vbox = v ? `<details class="feat"><summary><span>${esc(v.name)}</span> <i class="tag">variant</i></summary><div class="ftext">${v.desc ? fmt(v.desc) : '<span class="hint">A variant of this background.</span>'}</div></details>` : '';
+      const vbox = (v ? `<details class="feat"><summary><span>${esc(v.name)}</span> <i class="tag">variant</i></summary><div class="ftext">${v.desc ? fmt(v.desc) : '<span class="hint">A variant of this background.</span>'}</div></details>` : '')
+        // a background that gives more than one feature (the Whitestone Rifle Corps)
+        + (L.get(c.bgId)?.moreFeatures || []).filter(f => f.name || f.text).map(f => `<details class="feat"><summary><span>${esc(f.name || 'Feature')}</span></summary><div class="ftext">${fmt(T.fillTokens(c, f.text || ''))}</div></details>`).join('');
       return isPlayer()
         ? panel('Background feature', (c.bgFeature?.name || c.bgFeature?.text ? `<details class="feat"><summary><span>${esc(c.bgFeature.name || 'Feature')}</span></summary><div class="ftext">${fmt(c.bgFeature.text)}</div></details>` : (v ? '' : '<p class="empty">None yet.</p>')) + vbox)
         : panel('Background feature', `${txt(c, 'bgFeature.name', 'Feature name')}${area(c, 'bgFeature.text', 'Full text', 3)}${vbox}`);
