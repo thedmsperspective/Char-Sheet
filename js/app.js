@@ -247,11 +247,13 @@ function picked(chosen = '') {
   const subWord = R.F.is2024() ? 'lineage' : 'subrace';
   if (chosen && player()) {
     const name = getPath(c, chosen);
-    const what = { raceBase: R.F.is2024() ? 'species' : 'race', race: subWord, background: 'background', 'classes.0.name': 'class' }[chosen];
+    const subI = (/^classes\.(\d+)\.sub$/.exec(chosen) || [])[1];
+    const what = subI != null ? 'subclass' : { raceBase: R.F.is2024() ? 'species' : 'race', race: subWord, background: 'background', 'classes.0.name': 'class' }[chosen];
     const undo = () => { setPath(c, chosen, ''); stamp(c, chosen); save(c); renderSheet(); };
     let ok;
     if (chosen === 'raceBase') { const b = L.findByName('race', name); ok = b && !b.parent; }
     else if (chosen === 'race') { const s = L.findByName('race', name), b = L.findByName('race', c.raceBase); ok = s && b && s.parent === b.id; }
+    else if (subI != null) { resolvePicks(c); ok = c.classes?.[subI]?.subId; }
     else { resolvePicks(c); ok = { background: () => c.bgId, 'classes.0.name': () => c.classes?.[0]?.clsId }[chosen]?.(); }
     if (!ok) { undo(); if (name) toast(`Pick a ${what} from the list. Ask your DM to add it to the Library if it isn't there.`); return; }
     const more = chosen === 'raceBase' && L.subracesOf(L.findByName('race', name).id).length;

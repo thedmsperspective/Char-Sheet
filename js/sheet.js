@@ -72,7 +72,7 @@ function header(c) {
   const classes = (c.classes || []).map((k, i) => `
     <div class="clsrow">
       <span class="pickf">${pickInput(`classes.${i}.name`, k.name, 'Class', 'dl-class', k.clsId)}</span>
-      <span class="pickf">${pickInput(`classes.${i}.sub`, k.sub, 'Subclass', `dl-sub-${i}`, k.subId)}</span>
+      <span class="pickf">${pickInput(`classes.${i}.sub`, k.sub, subReady(k) || !L.get(k.clsId) ? 'Subclass' : `Subclass at level ${subAt(k)}`, `dl-sub-${i}`, k.subId, subReady(k))}</span>
       ${isPlayer() ? `<span class="mini">Lvl <b>${esc(k.level)}</b></span><span class="mini">Hit die <b>d${esc(k.hd)}</b></span>` : `
       <label class="mini">Lvl <input class="f n" data-k="classes.${i}.level" data-type="num" inputmode="numeric" value="${esc(k.level)}" data-pick></label>
       <label class="mini">Hit die <select class="f" data-k="classes.${i}.hd" data-type="num" data-rerender>${[6, 8, 10, 12].map(d => `<option value="${d}" ${Number(k.hd) === d ? 'selected' : ''}>d${d}</option>`).join('')}</select></label>
@@ -127,6 +127,10 @@ function bgVariantSel(c) {
   return `<select class="f bgvar" data-k="bgVariant" data-pick aria-label="Background variant"${locked ? ' disabled title="Your DM can change this"' : ''}><option value="">No variant</option>${vs.map(v => `<option value="${esc(v.name)}" ${c.bgVariant === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>`;
 }
 const CHOOSE_ONCE = ['raceBase', 'race', 'background', 'classes.0.name'];
+// The level a class picks its subclass at (the Library's "Subclass chosen at level": 1 for a Cleric, Sorcerer or Warlock)
+const subAt = k => Number(L.get(k.clsId)?.subclassLevel) || 3;
+// A player picks their own subclass, once, when their class reaches that level (at 1st level for those three)
+const subReady = k => !!L.get(k.clsId) && (Number(k.level) || 0) >= subAt(k) && L.subclassesOf(k.clsId).length > 0;
 // Race, then subrace: the main races in one list, and that race's subraces (or lineages) in a second, when it has any
 function raceFields(c) {
   const r = c.raceId ? L.get(c.raceId) : L.findByName('race', c.race);
@@ -139,11 +143,11 @@ function raceFields(c) {
     ${subs.length ? `<div class="hf"><span class="lbl">${sub}</span>${pickInput('race', subName, isPlayer() && !subName ? 'Pick or type' : `Choose a ${sub.toLowerCase()}`, 'dl-subrace', subName ? r.id : '')}</div>` : ''}`;
 }
 // A text box that suggests library entries; the info button opens the full entry
-function pickInput(path, value, ph, list, id) {
+function pickInput(path, value, ph, list, id, chooseOk = false) {
   const info = id ? `<button class="info" type="button" data-act="libview" data-id="${id}" aria-label="Read ${esc(value)}">i</button>` : '';
   // A player picks their own race, background and first class, once: while it's empty it's a list to choose from,
   // and once chosen it's locked (the DM can still change it)
-  const choose = isPlayer() && !value && CHOOSE_ONCE.includes(path);
+  const choose = isPlayer() && !value && (CHOOSE_ONCE.includes(path) || chooseOk);
   if (isPlayer() && !choose) return `<span class="pick">${ro(value, ph === 'Pick or type' ? 'Your DM sets this' : ph)}${info}</span>`;
   if (choose) return `<span class="pick"><input class="f" data-k="${path}" data-pick data-choose list="${list}" value="" placeholder="Choose…" autocomplete="off" spellcheck="false"></span>`;
   return `<span class="pick"><input class="f" data-k="${path}" data-pick list="${list}" value="${esc(value)}" placeholder="${esc(ph)}" autocomplete="off" spellcheck="false">${id ? `<button class="info" type="button" data-act="libview" data-id="${id}" aria-label="Read ${esc(value)}">i</button>` : ''}</span>`;
