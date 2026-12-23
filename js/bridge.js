@@ -399,7 +399,7 @@ export async function writeParty(io) {
       id: c.id, fileId: io.sheetFileId(c.id) || '', name: c.name || '', player: c.player || '', campaignId: c.campaignId || '', liveKey: c.liveKey || '',
       level: R.totalLevel(c), classes: (c.classes || []).filter(k => k.name).map(k => `${k.name} ${k.level}`).join(' / '),
       race: c.race || '', maxHp: Number(c.hp?.max) || 0, hp: Number(c.hp?.cur) || 0, temp: Number(c.hp?.temp) || 0,
-      ac: R.armorClass(c).withTemp, pp: R.passivePerception(c), ip: c.ip || 'ready', exhaustion: Number(c.exhaustion) || 0,
+      ac: R.armorClass(c).withTemp, pp: R.passivePerception(c), pi: R.passiveInsight(c), ip: c.ip || 'ready', exhaustion: Number(c.exhaustion) || 0,
       snPcId: sn?.id || '', miPcId: mi?.id || '',
       // for the DM's character arcs (Session Notes): the Character tab's Backstory and goals
       story: { backstory: c.notes || '', goalsPlayer: c.goalsPlayer || '', goalsChar: c.goalsChar || '' },

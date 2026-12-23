@@ -94,6 +94,7 @@ export function skill(c, key) {
   return amod(c, def[2]) + bonus + fxSum(c, 'check', 'all') + F.d20Penalty(c);
 }
 export const passivePerception = c => 10 + skill(c, 'perception');
+export const passiveInsight = c => 10 + skill(c, 'insight');
 export const initiative = c => amod(c, 'dex') + num(c.init?.misc) + Math.max(F.jack(c) ? Math.floor(prof(c) / 2) : 0, F.athlete(c) ? Math.ceil(prof(c) / 2) : 0) + fxSum(c, 'check', 'all') + F.d20Penalty(c);
 
 export function armorClass(c) {
